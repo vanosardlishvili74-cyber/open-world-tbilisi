@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>OPEN WORLD: TBILISI — Day 1 Prototype</title>
+<style>
+  *{box-sizing:border-box} html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:Arial,sans-serif;color:#fff;touch-action:none}
+  #game{position:fixed;inset:0}
+  #hud{position:fixed;inset:0;pointer-events:none}
+  .top{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .panel{background:rgba(8,16,24,.78);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:9px 11px;backdrop-filter:blur(8px);font-size:12px}
+  .brand{font-weight:800;letter-spacing:.6px;font-size:13px}.sub{color:#b7c7d8;margin-top:3px}
+  button{pointer-events:auto;border:1px solid rgba(255,255,255,.22);background:rgba(12,24,36,.88);color:#fff;border-radius:11px;padding:10px 12px;font-weight:700}
+  #cam{min-width:88px}
+  #hint{position:absolute;top:78px;left:50%;transform:translateX(-50%);white-space:nowrap;color:#dbeafe}
+  #controls{position:absolute;bottom:18px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:end}
+  .pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,45px);gap:5px;pointer-events:auto}
+  .pad button{padding:0;font-size:18px;touch-action:none}
+  .pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+  .actions{display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+  .actions button{min-width:76px}
+  #status{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:11px;color:#cbd5e1;text-shadow:0 1px 3px #000}
+  @media(min-width:800px){.pad{grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,52px)}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="hud">
+  <div class="top">
+    <div class="panel"><div class="brand">OPEN WORLD: TBILISI</div><div class="sub">DAY 01 • CITY BLOCK PROTOTYPE</div></div>
+    <button id="cam">THIRD</button>
+  </div>
+  <div id="hint" class="panel">WASD / arrows or touch controls</div>
+  <div id="controls">
+    <div class="pad">
+      <button class="up" data-key="forward">▲</button>
+      <button class="left" data-key="left">◀</button>
+      <button class="down" data-key="back">▼</button>
+      <button class="right" data-key="right">▶</button>
+    </div>
+    <div class="actions"><button id="run">RUN: OFF</button><button id="reset">RESET</button></div>
+  </div>
+  <div id="status">Prototype: movement + two camera modes</div>
+</div>
+<script type="module">
+import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+const root=document.getElementById('game');
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x9db5c6);
+scene.fog=new THREE.Fog(0x9db5c6,45,145);
+const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,220);
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'low-power'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=false;
+root.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xeaf5ff,0x59616a,2.0));
+const sun=new THREE.DirectionalLight(0xffedcf,2.0);sun.position.set(-25,45,20);scene.add(sun);
+
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:1});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),mat(0x777e78));ground.rotation.x=-Math.PI/2;ground.position.y=-.06;scene.add(ground);
+
+// Roads and pavements
+function box(x,y,z,w,h,d,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(color));m.position.set(x,y,z);scene.add(m);return m;}
+box(0,.015,0,13,.04,220,0x30363b); box(0,.02,0,220,.04,13,0x30363b);
+box(0,.09,7.3,220,.18,1.6,0xa7a49a);box(0,.09,-7.3,220,.18,1.6,0xa7a49a);
+box(7.3,.09,0,1.6,.18,220,0xa7a49a);box(-7.3,.09,0,1.6,.18,220,0xa7a49a);
+for(let i=-100;i<=100;i+=12){box(i,.045,0,4,.025,.16,0xe6dfbd);box(0,.045,i,.16,.025,4,0xe6dfbd);}
+
+// City blocks: varied apartment buildings around the crossing
+const colors=[0xc6b7a2,0xb6b9b4,0xd2c3aa,0x9da9aa,0xbca58f,0xd5d0c5];
+let seed=19;function rnd(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+for(let gx=-3;gx<=3;gx++)for(let gz=-3;gz<=3;gz++){
+  if(Math.abs(gx)<=1&&Math.abs(gz)<=1)continue;
+  const x=gx*24+(rnd()-.5)*4,z=gz*24+(rnd()-.5)*4;
+  const w=10+rnd()*5,d=10+rnd()*5,h=9+rnd()*25;
+  const b=box(x,h/2,z,w,h,d,colors[Math.floor(rnd()*colors.length)]);
+  // subtle roof block
+  box(x,h+.18,z,w*.92,.36,d*.92,0x6f7778);
+  // window grid on street-facing side
+  const winmat=new THREE.MeshBasicMaterial({color:0x344b59});
+  const cols=Math.max(2,Math.floor(w/2.2)), rows=Math.max(2,Math.floor(h/2.8));
+  for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){
+    const win=new THREE.Mesh(new THREE.PlaneGeometry(.72,.95),winmat);
+    win.position.set(x-w/2+(c+.5)*w/cols,h/2-h/2+(r+.8)*h/rows,z-d/2-.012);
+    scene.add(win);
+  }
+}
+
+// Trees
+for(let i=0;i<34;i++){
+  const x=(rnd()-.5)*170,z=(rnd()-.5)*170;
+  if(Math.abs(x)<10||Math.abs(z)<10)continue;
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.24,1.8,6),mat(0x594330));trunk.position.set(x,.9,z);scene.add(trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,7,6),mat(0x426b4b));crown.position.set(x,2.4,z);scene.add(crown);
+}
+
+// Player: simple low-poly character
+const player=new THREE.Group();
+const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,3,6),mat(0x245a91));body.position.y=1.05;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.32,8,6),mat(0xc99472));head.position.y=1.85;player.add(head);
+const legMat=mat(0x202b36);
+for(const x of [-.22,.22]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.22,.65,.25),legMat);leg.position.set(x,.34,0);player.add(leg)}
+player.position.set(0,0,0);scene.add(player);
+
+let yaw=0,camMode=0,running=false;
+const keys={forward:false,back:false,left:false,right:false};
+const camBtn=document.getElementById('cam');
+function setCam(){camMode=1-camMode;camBtn.textContent=camMode?'FIRST':'THIRD'}
+camBtn.addEventListener('click',setCam);
+document.getElementById('run').addEventListener('click',e=>{running=!running;e.target.textContent='RUN: '+(running?'ON':'OFF')});
+document.getElementById('reset').addEventListener('click',()=>{player.position.set(0,0,0);yaw=0});
+const map={w:'forward',ArrowUp:'forward',s:'back',ArrowDown:'back',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right'};
+addEventListener('keydown',e=>{if(map[e.key]){keys[map[e.key]]=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(map[e.key])keys[map[e.key]]=false});
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const k=btn.dataset.key;
+ const on=e=>{e.preventDefault();keys[k]=true};
+ const off=e=>{e.preventDefault();keys[k]=false};
+ btn.addEventListener('pointerdown',on);btn.addEventListener('pointerup',off);
+ btn.addEventListener('pointercancel',off);btn.addEventListener('pointerleave',off);
+});
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.04);
+ let f=(keys.forward?1:0)-(keys.back?1:0),s=(keys.right?1:0)-(keys.left?1:0);
+ const moving=Math.abs(f)+Math.abs(s)>0;
+ if(moving){
+   const speed=running?9:4.8;
+   const dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt;
+   const dz=(Math.cos(yaw)*f-Math.sin(yaw)*s)*speed*dt;
+   player.position.x+=dx;player.position.z+=dz;
+   yaw=Math.atan2(dx,dz);
+   player.rotation.y=yaw;
+ }
+ if(camMode===0){
+   const target=new THREE.Vector3(player.position.x-Math.sin(yaw)*7,player.position.y+4.1,player.position.z-Math.cos(yaw)*7);
+   camera.position.lerp(target,.12);
+   camera.lookAt(player.position.x,player.position.y+1.2,player.position.z);
+ }else{
+   const eye=new THREE.Vector3(player.position.x,player.position.y+1.65,player.position.z);
+   camera.position.copy(eye);
+   camera.lookAt(eye.x-Math.sin(yaw)*8,eye.y-.15,eye.z-Math.cos(yaw)*8);
+ }
+ renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35))});
+</script>
+</body></html>
